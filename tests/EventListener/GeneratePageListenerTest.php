@@ -18,6 +18,9 @@ declare(strict_types=1);
 namespace Xenbyte\ContaoEtracker\Tests\EventListener;
 
 use Contao\BackendUser;
+use Contao\CoreBundle\DependencyInjection\Attribute\AsHook;
+use Contao\CoreBundle\Event\LayoutEvent;
+use Contao\CoreBundle\Routing\ResponseContext\ResponseContextAccessor;
 use Contao\FrontendUser;
 use Contao\PageModel;
 use Contao\System;
@@ -27,6 +30,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Bundle\SecurityBundle\Security\FirewallMap;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Security\Core\Authentication\AuthenticationTrustResolver;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
@@ -58,6 +62,7 @@ class GeneratePageListenerTest extends ContaoTestCase
         $this->container->set('security.authentication.trust_resolver', $this->createMock(AuthenticationTrustResolver::class));
         $this->container->set('security.access.simple_role_voter', $this->createMock(RoleVoter::class));
         $this->container->set('database_connection', $this->createMock(Connection::class));
+        $this->container->set('contao.routing.response_context_accessor', $this->createMock(ResponseContextAccessor::class));
 
         System::setContainer($this->container);
     }
@@ -130,6 +135,66 @@ class GeneratePageListenerTest extends ContaoTestCase
         $rootPage = $this->mockClassWithProperties(PageModel::class, $this->getDefaultConfig());
 
         $this->assertTrue($this->listener::isTrackingEnabled($rootPage));
+    }
+
+    public function testScriptTagContainsAccountKeyAndDefaultSource(): void
+    {
+        $rootPage = $this->mockClassWithProperties(PageModel::class, $this->getDefaultConfig());
+
+        $html = $this->listener->getScriptCode($rootPage);
+
+        $this->assertStringContainsString('id="_etLoader"', $html);
+        $this->assertStringContainsString('data-secure-code="abcdef"', $html);
+        $this->assertStringContainsString('data-block-cookies="true"', $html);
+        $this->assertStringContainsString('src="https://code.etracker.com/code/e.js"', $html);
+    }
+
+    public function testScriptTagUsesCustomTrackingDomainWithoutSsl(): void
+    {
+        $config = $this->getDefaultConfig();
+        $config['etrackerTrackingDomain'] = 'stats.example.com';
+        $config['rootUseSSL'] = false;
+        $rootPage = $this->mockClassWithProperties(PageModel::class, $config);
+
+        $html = $this->listener->getScriptCode($rootPage);
+
+        $this->assertStringContainsString('src="//stats.example.com/code/e.js"', $html);
+    }
+
+    public function testScriptTagRespectsDoNotTrackSetting(): void
+    {
+        $config = $this->getDefaultConfig();
+        $rootPage = $this->mockClassWithProperties(PageModel::class, $config);
+
+        $this->assertStringNotContainsString('data-respect-dnt', $this->listener->getScriptCode($rootPage));
+
+        $config['etrackerDoNotTrack'] = true;
+        $rootPage = $this->mockClassWithProperties(PageModel::class, $config);
+
+        $this->assertStringContainsString('data-respect-dnt="true"', $this->listener->getScriptCode($rootPage));
+    }
+
+    /**
+     * Der generatePage-Hook feuert bei modernen Twig-Layouts nicht, dort greift der
+     * LayoutEvent. Beide Einstiegspunkte haengen an Attributen, die sonst unbemerkt
+     * verlorengehen koennen.
+     */
+    public function testBothEntryPointsAreRegistered(): void
+    {
+        $reflection = new \ReflectionClass(GeneratePageListener::class);
+
+        $hook = $reflection->getMethod('__invoke')->getAttributes(AsHook::class);
+        $this->assertCount(1, $hook);
+        $this->assertSame('generatePage', $hook[0]->getArguments()[0]);
+
+        $listener = $reflection->getMethod('onLayoutEvent');
+        $this->assertCount(1, $listener->getAttributes(AsEventListener::class));
+
+        // Symfony leitet den Event-Namen aus dem Parametertyp ab. Reflection laedt die
+        // Klasse nicht, der Test laeuft daher auch unter Contao 5.3 ohne LayoutEvent.
+        $type = $listener->getParameters()[0]->getType();
+        $this->assertInstanceOf(\ReflectionNamedType::class, $type);
+        $this->assertSame(LayoutEvent::class, $type->getName());
     }
 
     /**
