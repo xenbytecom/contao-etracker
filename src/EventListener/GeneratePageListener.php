@@ -231,7 +231,7 @@ class GeneratePageListener
 
         // Frontend-User-Information für Cross-Device-Tracking übergeben @see
         // https://www.etracker.com/docs/integration-setup/tracking-code-sdks/tracking-code-integration/optionale-parameter/
-        if ($user instanceof FrontendUser && '1' === $rootPage->etrackerCDIFEUser) {
+        if ($user instanceof FrontendUser && (bool) $rootPage->etrackerCDIFEUser) {
             $objTemplate->cdi .= 'var et_cdi = "'.md5($user->getUserIdentifier()).'";'.PHP_EOL;
         }
 
