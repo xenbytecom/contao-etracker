@@ -25,7 +25,7 @@
     "require": {
         "php": "^8.2",
         "ext-dom": "*",
-        "contao/core-bundle": "5.3.* || ^5.7.1"
+        "contao/core-bundle": "5.3.* || ^5.7.1 || ^6.0"
     },
     "config": {
         "sort-packages": true,
@@ -41,9 +41,9 @@
         "bamarni/composer-bin-plugin": "^1.5",
         "contao/easy-coding-standard": "^6.13",
         "contao/manager-plugin": "^2.0",
-        "contao/test-case": "^5.3",
-        "phpunit/phpunit": "^9.3",
-        "symfony/phpunit-bridge": "^7.0"
+        "contao/test-case": "^5.3 || ^6.0",
+        "phpunit/phpunit": "^9.3 || ^12.4",
+        "symfony/phpunit-bridge": "^7.0 || ^8.0"
     },
     "autoload": {
         "psr-4": {
@@ -54,6 +54,9 @@
         "psr-4": {
             "Xenbyte\\ContaoEtracker\\Tests\\": "tests/"
         }
+    },
+    "suggest": {
+        "oveleon/contao-cookiebar": "Adds an own etracker cookie type to the Contao Cookiebar, which releases the etracker cookies after consent"
     },
     "conflict": {
         "contao/manager-plugin": "<2.0 || >=3.0"
