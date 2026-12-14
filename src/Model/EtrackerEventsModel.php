@@ -149,18 +149,21 @@ class EtrackerEventsModel extends Model
      */
     protected static $strTable = 'tl_etracker_event';
 
+    /**
+     * JavaScript expression which reads the object from the clicked element within the click handler
+     */
     public static function getObjectAttribute(int $objId): string
     {
         return match ($objId) {
-            self::OBJ_ALT => 'evt.target.alt.trim()',
-            self::OBJ_SRC => 'evt.target.src.trim()',
-            self::OBJ_HREF => 'evt.target.href.trim()',
-            self::OBJ_TITLE => 'evt.target.title.trim()',
-            self::OBJ_TEXT_HREF_FALLBACK => 'evt.target.textContent.trim() || evt.target.href.trim()',
-            self::OBJ_INNERTEXT => 'evt.target.innerText.trim()',
-            self::OBJ_TEXT_HREFLANG_FALLBACK => 'evt.target.textContent.trim() || evt.target.hreflang.trim()',
-            self::OBJ_TEXT_WIHOUT_CHILDS => "[].reduce.call(evt.target.childNodes, function(a, b) { return a + (b.nodeType === 3 ? b.textContent : ''); }, '').trim()",
-            default => 'evt.target.textContent.trim()', // inluding self::OBJ_TEXTCONTENT
+            self::OBJ_ALT => "(evt.currentTarget.alt || '').trim()",
+            self::OBJ_SRC => "(evt.currentTarget.src || '').trim()",
+            self::OBJ_HREF => "(evt.currentTarget.href || '').trim()",
+            self::OBJ_TITLE => "(evt.currentTarget.title || '').trim()",
+            self::OBJ_TEXT_HREF_FALLBACK => "evt.currentTarget.textContent.trim() || (evt.currentTarget.href || '').trim()",
+            self::OBJ_INNERTEXT => 'evt.currentTarget.innerText.trim()',
+            self::OBJ_TEXT_HREFLANG_FALLBACK => "evt.currentTarget.textContent.trim() || (evt.currentTarget.hreflang || '').trim()",
+            self::OBJ_TEXT_WIHOUT_CHILDS => "[].reduce.call(evt.currentTarget.childNodes, function(a, b) { return a + (b.nodeType === 3 ? b.textContent : ''); }, '').trim()",
+            default => 'evt.currentTarget.textContent.trim()', // inluding self::OBJ_TEXTCONTENT
         };
     }
 }
