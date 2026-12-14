@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/lang/de/spec/v2.0.0.html).
 
+## [1.1.1]
+
+### Security
+- fixed stored XSS: values of etracker events (CSS selector, category, action, type and custom object text) were written into inline scripts without JavaScript escaping. Exploitation requires back-end access to the event settings. Thanks to @kta1kri for reporting
+- fixed stored XSS: page names, areas and the form conversion name were escaped for HTML instead of JavaScript within the tracking code
+- the tracking domain must be a valid host name; invalid values stored before are ignored
+
+### Added
+- Contao 6.0 compatibility
+
+### Fixed
+- cross device tracking did not work
+- event objects like text content, href or title were sent as JavaScript source code instead of the value of the clicked element
+- event objects were read from the clicked child element instead of the element matched by the selector
+- logout events offered object types based on a clicked element, which does not exist for logouts
+
 ## [1.1.0]
 
 ### Fixed
@@ -22,7 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/lang/de/spe
 - dropped support for PHP < 8.2
 
 ### Added
-- official for Contao 5.5 and newer
+- official support for Contao 5.5 and newer
 - support for nested fieldsets for section name in form tracking
 - Tracking for logins, failed logins, logouts and registrations
 - additional types of event object types
