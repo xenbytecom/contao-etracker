@@ -6,7 +6,7 @@ services:
 
     Xenbyte\ContaoEtracker\:
         resource: ../src/
-        exclude: ../src/{ContaoManager}
+        exclude: ../src/{ContaoManager,Util}
 
     Xenbyte\ContaoEtracker\EventListener\DataContainer\EtrackerEventDcaHelper:
         public: true

@@ -37,6 +37,7 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\RoleVoter;
 use Xenbyte\ContaoEtracker\EventListener\GeneratePageListener;
+use Xenbyte\ContaoEtracker\Model\EtrackerEventsModel;
 
 class GeneratePageListenerTest extends ContaoTestCase
 {
@@ -161,6 +162,15 @@ class GeneratePageListenerTest extends ContaoTestCase
         $this->assertStringContainsString('src="//stats.example.com/code/e.js"', $html);
     }
 
+    public function testInvalidTrackingDomainIsIgnored(): void
+    {
+        $config = $this->getDefaultConfig();
+        $config['etrackerTrackingDomain'] = 'evil.example/x?';
+        $rootPage = $this->mockClassWithProperties(PageModel::class, $config);
+
+        $this->assertStringContainsString('src="https://code.etracker.com/code/e.js"', $this->listener->getScriptCode($rootPage));
+    }
+
     public function testScriptTagRespectsDoNotTrackSetting(): void
     {
         $config = $this->getDefaultConfig();
@@ -195,6 +205,47 @@ class GeneratePageListenerTest extends ContaoTestCase
         $type = $listener->getParameters()[0]->getType();
         $this->assertInstanceOf(\ReflectionNamedType::class, $type);
         $this->assertSame(LayoutEvent::class, $type->getName());
+    }
+
+    /**
+     * Ein eigener Text ist ein Datenwert und wird als String-Literal kodiert.
+     */
+    public function testCustomObjectTextIsEncodedAsStringLiteral(): void
+    {
+        $evt = $this->mockClassWithProperties(EtrackerEventsModel::class, [
+            'event' => EtrackerEventsModel::EVT_CUSTOM,
+            'selector' => 'a.special',
+            'object' => EtrackerEventsModel::OBJ_CUSTOM_TEXT,
+            'object_text' => '</script>O\'Brien',
+            'category' => 'Kategorie',
+            'action' => 'Klick',
+        ]);
+
+        $eventData = $this->listener->getEventVariables($evt);
+
+        $this->assertStringStartsWith('"', $eventData['object']);
+        $this->assertStringNotContainsString('<', $eventData['object']);
+        $this->assertSame('</script>O\'Brien', json_decode($eventData['object'], false, 512, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * Objekte wie der Textinhalt werden beim Klick ausgewertet und duerfen nicht als
+     * String an etracker gesendet werden.
+     */
+    public function testElementObjectIsJavaScriptExpression(): void
+    {
+        $evt = $this->mockClassWithProperties(EtrackerEventsModel::class, [
+            'event' => EtrackerEventsModel::EVT_DOWNLOAD,
+            'object' => EtrackerEventsModel::OBJ_HREF,
+            'category' => 'Download',
+            'action' => 'Download',
+        ]);
+
+        $eventData = $this->listener->getEventVariables($evt);
+
+        $this->assertSame(EtrackerEventsModel::getObjectAttribute(EtrackerEventsModel::OBJ_HREF), $eventData['object']);
+        $this->assertStringStartsWith('(evt.currentTarget.href', $eventData['object']);
+        $this->assertStringNotContainsString('evt.target', $eventData['object']);
     }
 
     /**

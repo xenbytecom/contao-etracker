@@ -20,6 +20,7 @@ namespace Xenbyte\ContaoEtracker\EventListener;
 use Contao\BackendTemplate;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsHook;
 use Contao\FrontendTemplate;
+use Xenbyte\ContaoEtracker\Util\Sanitizer;
 
 #[AsHook('parseTemplate')]
 class ParseTemplateListener
@@ -37,9 +38,9 @@ class ParseTemplateListener
 
                 $script = 'var cc_attributes = new Object();';
                 $script .= 'cc_attributes["etcc_cu"] = "onsite";';
-                $script .= 'cc_attributes["etcc_med_onsite"] = "'.addslashes($template->etrackerSearchMedOnsite).'";';
-                $script .= 'cc_attributes["etcc_cmp_onsite"] = "'.addslashes($campaign).'";';
-                $script .= 'cc_attributes["etcc_st_onsite"] = "'.addslashes($template->keyword).'";';
+                $script .= 'cc_attributes["etcc_med_onsite"] = '.Sanitizer::jsString(html_entity_decode((string) $template->etrackerSearchMedOnsite)).';';
+                $script .= 'cc_attributes["etcc_cmp_onsite"] = '.Sanitizer::jsString(html_entity_decode((string) $campaign)).';';
+                $script .= 'cc_attributes["etcc_st_onsite"] = '.Sanitizer::jsString(html_entity_decode((string) $template->keyword)).';';
 
                 $GLOBALS['TL_BODY'][] = FrontendTemplate::generateInlineScript($script);
             }

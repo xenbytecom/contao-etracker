@@ -19,3 +19,5 @@ $GLOBALS['TL_LANG']['CTE']['etracker_optout'] = [
     'etracker optout',
     'Optout for etracker',
 ];
+
+$GLOBALS['TL_LANG']['ERR']['etrackerHostname'] = 'Please enter a valid host name (e.g. stats.example.com).';

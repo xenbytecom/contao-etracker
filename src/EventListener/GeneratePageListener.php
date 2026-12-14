@@ -38,6 +38,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Xenbyte\ContaoEtracker\Model\EtrackerEventsModel;
+use Xenbyte\ContaoEtracker\Util\Sanitizer;
 
 class GeneratePageListener
 {
@@ -66,13 +67,17 @@ class GeneratePageListener
     }
 
     /**
+     * Returns the plain values of an event. Only "object" is a ready-to-use
+     * JavaScript expression: either an encoded string literal (custom text, module
+     * name) or code which reads the value from the clicked element.
+     *
      * @return array{category: string, action: string, object: string, selector: string}
      */
     public function getEventVariables(EtrackerEventsModel $evt, int|null $moduleId = null): array
     {
         $eventData = [
-            'category' => $evt->category ?: '',
-            'action' => $evt->action ?: '',
+            'category' => html_entity_decode($evt->category ?: ''),
+            'action' => html_entity_decode($evt->action ?: ''),
         ];
 
         $eventData['selector'] = match ($evt->event) {
@@ -90,17 +95,18 @@ class GeneratePageListener
             case EtrackerEventsModel::OBJ_MODULE_NAME:
                 $module = ModuleModel::findById($moduleId);
                 if ($module instanceof ModuleModel) {
-                    $eventData['object'] = $module->name ?: $module->type.' # '.$module->id;
+                    $eventData['object'] = Sanitizer::jsString(html_entity_decode($module->name ?: $module->type.' # '.$module->id));
                 } else {
-                    $eventData['object'] = 'Unknown Module #'.$moduleId;
+                    $eventData['object'] = Sanitizer::jsString('Unknown Module #'.$moduleId);
                 }
 
                 break;
             case EtrackerEventsModel::OBJ_CUSTOM_TEXT:
-                $eventData['object'] = addslashes($evt->object_text);
+                $eventData['object'] = Sanitizer::jsString(html_entity_decode($evt->object_text ?? ''));
                 break;
             default:
-                $eventData['object'] = addslashes(EtrackerEventsModel::getObjectAttribute((int) ($evt->object ?? 0)));
+                // JavaScript expression, evaluated on click
+                $eventData['object'] = EtrackerEventsModel::getObjectAttribute((int) ($evt->object ?? 0));
                 break;
         }
 
@@ -131,16 +137,22 @@ class GeneratePageListener
                 continue;
             }
 
+            $selector = Sanitizer::jsString($eventData['selector']);
+            $object = $eventData['object'];
+            $category = Sanitizer::jsString($eventData['category']);
+            $action = Sanitizer::jsString($eventData['action']);
+            $type = Sanitizer::jsString(html_entity_decode($evt->type ?? ''));
+
             $debug = '';
             if ($this->isDebugMode($rootPage)) {
-                $debug = "console.log('".$eventData['object']."');";
+                $debug = "console.log({$object});";
             }
 
             $script .= <<<JS
-                    document.querySelectorAll('{$eventData['selector']}').forEach(item => item.addEventListener("{$event}", (evt) => {
+                    document.querySelectorAll({$selector}).forEach(item => item.addEventListener("{$event}", (evt) => {
                         {$debug}
                         if (_etracker !== undefined){
-                            _etracker.sendEvent(new et_UserDefinedEvent('{$eventData['object']}', '$evt->category', '$evt->action', '$evt->type'));
+                            _etracker.sendEvent(new et_UserDefinedEvent({$object}, {$category}, {$action}, {$type}));
                         }
                     }));
                 JS;
@@ -182,7 +194,7 @@ class GeneratePageListener
 
         // Mozilla Observatory complains protocol-relative URLs, if Subresource Integrity
         // (SRI) is not implemented
-        $host = $rootPage->etrackerTrackingDomain ?: 'code.etracker.com';
+        $host = self::getTrackingDomain($rootPage) ?: 'code.etracker.com';
         $src = '//'.$host.'/code/e.js';
         if ($rootPage->rootUseSSL && !str_starts_with($src, 'http')) {
             $src = 'https:'.$src;
@@ -323,7 +335,7 @@ class GeneratePageListener
                 $objTemplate->pagename = trim($pagename);
             }
 
-            $objTemplate->etrackerTrackingDomain = $rootPage->etrackerTrackingDomain;
+            $objTemplate->etrackerTrackingDomain = self::getTrackingDomain($rootPage);
 
             try {
                 $objTemplate->et_script = $this->getScriptCode($rootPage);
@@ -405,13 +417,21 @@ class GeneratePageListener
     private function generateEventScript(array $eventData, bool $trackingEnabled): void
     {
         if ($trackingEnabled) {
+            $category = Sanitizer::jsString($eventData['category']);
+            $action = Sanitizer::jsString($eventData['action']);
+
+            // These events are not triggered by a click, so an expression reading the
+            // clicked element (stored before the object options were restricted) would fail.
+            // Only string literals are usable here.
+            $object = str_starts_with($eventData['object'], '"') ? $eventData['object'] : Sanitizer::jsString('');
+
             $script = "document.addEventListener('DOMContentLoaded', () => {
   _etrackerOnReady.push(function () {
-    _etracker.sendEvent(new et_UserDefinedEvent('{$eventData['category']}', '{$eventData['object']}', '{$eventData['action']}'));
+    _etracker.sendEvent(new et_UserDefinedEvent({$category}, {$object}, {$action}));
   });";
 
             if ($this->isDebugMode(self::getRootPage())) {
-                $script .= 'console.log("Event mit Aktion '.$eventData['action'].' ausgelöst");';
+                $script .= 'console.log('.Sanitizer::jsString('Event mit Aktion '.$eventData['action'].' ausgelöst').');';
             }
 
             $script .= '});';
@@ -471,6 +491,17 @@ class GeneratePageListener
         }
 
         return array_reverse($areas);
+    }
+
+    /**
+     * Tracking domain of the root page, if it is a valid host name. Values stored
+     * before the validation was added are ignored, if they are invalid.
+     */
+    private static function getTrackingDomain(PageModel $rootPage): string
+    {
+        $domain = trim((string) $rootPage->etrackerTrackingDomain);
+
+        return Sanitizer::isHostname($domain) ? $domain : '';
     }
 
     private static function getRootPage(): PageModel|null
