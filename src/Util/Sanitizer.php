@@ -20,7 +20,8 @@ namespace Xenbyte\ContaoEtracker\Util;
 final class Sanitizer
 {
     /**
-     * Encodes a value as a quoted JavaScript string literal for a safe usage within an inline script
+     * Encodes a value as a quoted JavaScript string literal for a safe usage within
+     * an inline script.
      */
     public static function jsString(string $value): string
     {
@@ -31,7 +32,7 @@ final class Sanitizer
     }
 
     /**
-     * Checks if the value is a plain host name with an optional port
+     * Checks if the value is a plain host name with an optional port.
      */
     public static function isHostname(string $value): bool
     {

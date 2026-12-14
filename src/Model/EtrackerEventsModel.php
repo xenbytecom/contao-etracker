@@ -150,7 +150,8 @@ class EtrackerEventsModel extends Model
     protected static $strTable = 'tl_etracker_event';
 
     /**
-     * JavaScript expression which reads the object from the clicked element within the click handler
+     * JavaScript expression which reads the object from the clicked element within
+     * the click handler.
      */
     public static function getObjectAttribute(int $objId): string
     {
