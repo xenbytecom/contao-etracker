@@ -55,9 +55,6 @@
             "Xenbyte\\ContaoEtracker\\Tests\\": "tests/"
         }
     },
-    "suggest": {
-        "oveleon/contao-cookiebar": "Adds an own etracker cookie type to the Contao Cookiebar, which releases the etracker cookies after consent"
-    },
     "conflict": {
         "contao/manager-plugin": "<2.0 || >=3.0"
     },
