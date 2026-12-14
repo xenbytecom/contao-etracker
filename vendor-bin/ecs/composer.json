@@ -1,6 +1,6 @@
 {
     "require": {
-        "contao/easy-coding-standard": "^6.13"
+        "contao/easy-coding-standard": "^7.0"
     },
     "config": {
         "allow-plugins": {
@@ -8,4 +8,3 @@
         }
     }
 }
-
