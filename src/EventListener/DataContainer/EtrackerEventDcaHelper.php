@@ -92,6 +92,9 @@ class EtrackerEventDcaHelper
             case EtrackerEventsModel::EVT_USER_REGISTRATION:
                 $options[] = EtrackerEventsModel::OBJ_MODULE_NAME;
                 break;
+            case EtrackerEventsModel::EVT_LOGOUT:
+                // no clicked element and no module, only the custom text is possible
+                break;
             default:
                 $options = [
                     EtrackerEventsModel::OBJ_TEXTCONTENT,
